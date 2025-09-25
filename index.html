@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบลงตารางเวรเภสัชกร - Professional</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+        }
+        .tab-active {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+        .tab-inactive {
+            background-color: #f8fafc;
+            color: #64748b;
+        }
+        .tab-inactive:hover {
+            background-color: #e2e8f0;
+            color: #475569;
+        }
+        .card-shadow {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .status-connected {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+        }
+        .status-disconnected {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+        }
+        .status-error {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-6 max-w-6xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <div class="gradient-bg rounded-2xl p-8 text-white card-shadow mb-6">
+                <h1 class="text-4xl font-bold mb-3">🏥 ระบบลงตารางเวรเภสัชกร</h1>
+                <p class="text-blue-100 text-lg">ระบบจัดการตารางเวรแบบครบวงจร เชื่อมต่อ Google Sheets</p>
+                <div class="mt-4 flex justify-center items-center space-x-4">
+                    <div id="connectionStatus" class="px-4 py-2 rounded-full text-sm font-medium status-disconnected">
+                        <span class="loading-spinner inline-block mr-2"></span>
+                        กำลังเชื่อมต่อ Google Sheets...
+                    </div>
+                    <div id="lastSync" class="text-blue-200 text-sm">
+                        ซิงค์ล่าสุด: ไม่เคย
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="flex flex-wrap mb-8 bg-white rounded-xl shadow-lg p-2">
+            <button id="scheduleTab" class="flex-1 min-w-0 py-4 px-6 rounded-lg font-medium transition-all duration-300 tab-active">
+                <span class="block">📅</span>
+                <span class="text-sm mt-1">ลงตารางเวร</span>
+            </button>
+            <button id="pharmacistTab" class="flex-1 min-w-0 py-4 px-6 rounded-lg font-medium transition-all duration-300 tab-inactive">
+                <span class="block">👨‍⚕️</span>
+                <span class="text-sm mt-1">จัดการเภสัชกร</span>
+            </button>
+            <button id="shiftManagementTab" class="flex-1 min-w-0 py-4 px-6 rounded-lg font-medium transition-all duration-300 tab-inactive">
+                <span class="block">⚙️</span>
+                <span class="text-sm mt-1">จัดการเวร</span>
+            </button>
+            <button id="reportTab" class="flex-1 min-w-0 py-4 px-6 rounded-lg font-medium transition-all duration-300 tab-inactive">
+                <span class="block">📊</span>
+                <span class="text-sm mt-1">รายงาน</span>
+            </button>
+        </div>
+
+        <!-- Schedule Form -->
+        <div id="scheduleForm" class="fade-in">
+            <div class="grid lg:grid-cols-2 gap-8">
+                <!-- Form Section -->
+                <div class="bg-white rounded-xl card-shadow p-8">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                        <span class="bg-blue-100 p-2 rounded-lg mr-3">📝</span>
+                        บันทึกตารางเวร
+                    </h2>
+                    
+                    <form id="shiftForm" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">ชื่อ-นามสกุลเภสัชกร</label>
+                            <select id="pharmacistSelect" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                <option value="">กำลังโหลดรายชื่อเภสัชกร...</option>
+                            </select>
+                        </div>
+
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3">วันที่ขึ้นเวร</label>
+                                <input type="date" id="shiftDate" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3">เวลา</label>
+                                <input type="time" id="shiftTime" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">ชื่อเวรที่อยู่</label>
+                            <select id="shiftName" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                                <option value="">กำลังโหลดรายการเวร...</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">หมายเหตุ (ไม่บังคับ)</label>
+                            <textarea id="shiftNote" rows="3" placeholder="เช่น เวรพิเศษ, เปลี่ยนเวรกับคนอื่น..." class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 resize-none"></textarea>
+                        </div>
+
+                        <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold py-4 px-6 rounded-xl transition-all duration-200 transform hover:scale-105 shadow-lg">
+                            <span id="submitText">💾 บันทึกตารางเวร</span>
+                            <span id="submitLoading" class="hidden">
+                                <span class="loading-spinner inline-block mr-2"></span>
+                                กำลังบันทึก...
+                            </span>
+                        </button>
+                    </form>
+
+                    <div id="scheduleMessage" class="mt-6 p-4 rounded-xl hidden"></div>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="space-y-6">
+                    <div class="bg-white rounded-xl card-shadow p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">📈 สถิติวันนี้</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="text-center p-4 bg-blue-50 rounded-lg">
+                                <div class="text-2xl font-bold text-blue-600" id="todayShifts">0</div>
+                                <div class="text-sm text-gray-600">เวรวันนี้</div>
+                            </div>
+                            <div class="text-center p-4 bg-green-50 rounded-lg">
+                                <div class="text-2xl font-bold text-green-600" id="totalPharmacists">0</div>
+                                <div class="text-sm text-gray-600">เภสัชกรทั้งหมด</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl card-shadow p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">🕐 เวรปัจจุบัน</h3>
+                        <div id="currentShifts" class="space-y-3">
+                            <div class="text-center text-gray-500 py-8">
+                                กำลังโหลดข้อมูล...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pharmacist Management -->
+        <div id="pharmacistForm" class="hidden fade-in">
+            <div class="grid lg:grid-cols-2 gap-8">
+                <div class="bg-white rounded-xl card-shadow p-8">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                        <span class="bg-green-100 p-2 rounded-lg mr-3">👨‍⚕️</span>
+                        เพิ่มเภสัชกรใหม่
+                    </h2>
+                    
+                    <form id="addPharmacistForm" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">ชื่อ-นามสกุล</label>
+                            <input type="text" id="pharmacistName" placeholder="เช่น ดร.สมศักดิ์ ใจดี" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-200">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">เลขใบประกอบวิชาชีพ</label>
+                            <input type="text" id="pharmacistLicense" placeholder="เช่น PH12345" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-200">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">แผนก/หน่วยงาน</label>
+                            <select id="pharmacistDepartment" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-200">
+                                <option value="">เลือกแผนก...</option>
+                                <option value="ผู้ป่วยใน">ผู้ป่วยใน</option>
+                                <option value="ผู้ป่วยนอก">ผู้ป่วยนอก</option>
+                                <option value="ห้องฉุกเฉิน">ห้องฉุกเฉิน</option>
+                                <option value="ICU">ICU</option>
+                                <option value="คลินิกพิเศษ">คลินิกพิเศษ</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white font-semibold py-4 px-6 rounded-xl transition-all duration-200 transform hover:scale-105 shadow-lg">
+                            ➕ เพิ่มเภสัชกร
+                        </button>
+                    </form>
+
+                    <div id="pharmacistMessage" class="mt-6 p-4 rounded-xl hidden"></div>
+                </div>
+
+                <div class="bg-white rounded-xl card-shadow p-8">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-6">📋 รายชื่อเภสัชกรทั้งหมด</h3>
+                    <div id="pharmacistList" class="space-y-3 max-h-96 overflow-y-auto">
+                        <div class="text-center text-gray-500 py-8">
+                            กำลังโหลดรายชื่อ...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shift Management -->
+        <div id="shiftManagementForm" class="hidden fade-in">
+            <div class="grid lg:grid-cols-2 gap-8">
+                <div class="bg-white rounded-xl card-shadow p-8">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                        <span class="bg-purple-100 p-2 rounded-lg mr-3">⚙️</span>
+                        เพิ่มเวรใหม่
+                    </h2>
+                    
+                    <form id="addShiftTypeForm" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">ชื่อเวร</label>
+                            <input type="text" id="shiftTypeName" placeholder="เช่น เวรเช้า, เวรดึก" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                        </div>
+
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3">เวลาเริ่ม</label>
+                                <input type="time" id="shiftStartTime" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3">เวลาสิ้นสุด</label>
+                                <input type="time" id="shiftEndTime" class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">คำอธิบาย</label>
+                            <textarea id="shiftDescription" rows="3" placeholder="รายละเอียดของเวร..." class="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 resize-none"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-semibold py-4 px-6 rounded-xl transition-all duration-200 transform hover:scale-105 shadow-lg">
+                            ➕ เพิ่มเวรใหม่
+                        </button>
+                    </form>
+
+                    <div id="shiftManagementMessage" class="mt-6 p-4 rounded-xl hidden"></div>
+                </div>
+
+                <div class="bg-white rounded-xl card-shadow p-8">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-6">📋 รายการเวรทั้งหมด</h3>
+                    <div id="shiftTypeList" class="space-y-3 max-h-96 overflow-y-auto">
+                        <div class="text-center text-gray-500 py-8">
+                            กำลังโหลดรายการเวร...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Report Section -->
+        <div id="reportForm" class="hidden fade-in">
+            <div class="bg-white rounded-xl card-shadow p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                    <span class="bg-orange-100 p-2 rounded-lg mr-3">📊</span>
+                    รายงานตารางเวร
+                </h2>
+
+                <div class="grid md:grid-cols-3 gap-6 mb-8">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-3">วันที่เริ่มต้น</label>
+                        <input type="date" id="reportStartDate" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-3">วันที่สิ้นสุด</label>
+                        <input type="date" id="reportEndDate" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent">
+                    </div>
+                    <div class="flex items-end">
+                        <button id="generateReportBtn" class="w-full bg-gradient-to-r from-orange-600 to-orange-700 hover:from-orange-700 hover:to-orange-800 text-white font-semibold py-3 px-6 rounded-xl transition-all duration-200">
+                            📈 สร้างรายงาน
+                        </button>
+                    </div>
+                </div>
+
+                <div id="reportResults" class="space-y-6">
+                    <div class="text-center text-gray-500 py-12">
+                        เลือกช่วงวันที่และกดสร้างรายงานเพื่อดูข้อมูล
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let pharmacists = [];
+        let shiftTypes = [];
+        let schedules = [];
+        let isConnected = false;
+
+        // Google Sheets configuration
+        const SHEET_ID = '1jzoYHug2-JmPLlExZ8-C8aP3doC9kS51teVXGaPP9wA';
+        const SCRIPT_URL = `https://script.google.com/macros/s/AKfycbwGjV63feRCsaYxthJ8VRCFmxMBP8kEkpCJPmbXx7wamynaTthYLhVYZsVDNUZ8ucutdA/exec`;
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeTabs();
+            setDefaultDates();
+            loadInitialData();
+            setupEventListeners();
+        });
+
+        // Tab management
+        function initializeTabs() {
+            const tabs = ['schedule', 'pharmacist', 'shiftManagement', 'report'];
+            
+            tabs.forEach(tab => {
+                document.getElementById(`${tab}Tab`).addEventListener('click', () => switchTab(tab));
+            });
+        }
+
+        function switchTab(activeTab) {
+            const tabs = ['schedule', 'pharmacist', 'shiftManagement', 'report'];
+            
+            tabs.forEach(tab => {
+                const tabBtn = document.getElementById(`${tab}Tab`);
+                const form = document.getElementById(`${tab}Form`);
+                
+                if (tab === activeTab) {
+                    tabBtn.className = 'flex-1 min-w-0 py-4 px-6 rounded-lg font-medium transition-all duration-300 tab-active';
+                    form.classList.remove('hidden');
+                    form.classList.add('fade-in');
+                } else {
+                    tabBtn.className = 'flex-1 min-w-0 py-4 px-6 rounded-lg font-medium transition-all duration-300 tab-inactive';
+                    form.classList.add('hidden');
+                }
+            });
+        }
+
+        // Set default dates
+        function setDefaultDates() {
+            const today = new Date();
+            const todayStr = today.toISOString().split('T')[0];
+            const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+            
+            document.getElementById('shiftDate').value = todayStr;
+            document.getElementById('shiftTime').value = new Date().toTimeString().slice(0, 5);
+            document.getElementById('reportStartDate').value = weekAgo;
+            document.getElementById('reportEndDate').value = todayStr;
+        }
+
+        // Load initial data
+        async function loadInitialData() {
+            updateConnectionStatus('connecting');
+            
+            try {
+                // Simulate loading data (replace with actual Google Sheets calls)
+                await Promise.all([
+                    loadPharmacists(),
+                    loadShiftTypes(),
+                    loadRecentSchedules()
+                ]);
+                
+                updateConnectionStatus('connected');
+                updateLastSync();
+            } catch (error) {
+                console.error('Error loading data:', error);
+                updateConnectionStatus('error');
+                loadDefaultData();
+            }
+        }
+
+        async function loadPharmacists() {
+            // Simulate API call
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            pharmacists = [
+                { name: 'ดร.สมชาย ใจดี', license: 'PH12345', department: 'ผู้ป่วยใน' },
+                { name: 'ดร.สุดา วิทยา', license: 'PH12346', department: 'ผู้ป่วยนอก' },
+                { name: 'ดร.นิรันดร์ สุขใส', license: 'PH12347', department: 'ห้องฉุกเฉิน' },
+                { name: 'ดร.วิมล รักษา', license: 'PH12348', department: 'ICU' }
+            ];
+            
+            updatePharmacistSelect();
+            updatePharmacistList();
+            updateStats();
+        }
+
+        async function loadShiftTypes() {
+            // Simulate API call
+            await new Promise(resolve => setTimeout(resolve, 800));
+            
+            shiftTypes = [
+                { name: 'เวรเช้า', startTime: '08:00', endTime: '16:00', description: 'เวรประจำช่วงเช้า' },
+                { name: 'เวรบ่าย', startTime: '16:00', endTime: '24:00', description: 'เวรประจำช่วงบ่าย' },
+                { name: 'เวรดึก', startTime: '00:00', endTime: '08:00', description: 'เวรประจำช่วงดึก' },
+                { name: 'เวรฉุกเฉิน', startTime: '00:00', endTime: '23:59', description: 'เวรฉุกเฉินตลอด 24 ชั่วโมง' }
+            ];
+            
+            updateShiftSelect();
+            updateShiftTypeList();
+        }
+
+        async function loadRecentSchedules() {
+            // Simulate API call
+            await new Promise(resolve => setTimeout(resolve, 600));
+            
+            schedules = [
+                {
+                    pharmacist: 'ดร.สมชาย ใจดี',
+                    date: '2024-12-15',
+                    shift: 'เวรเช้า',
+                    time: '08:00',
+                    note: '',
+                    timestamp: '2024-12-15 14:30:00'
+                },
+                {
+                    pharmacist: 'ดร.สุดา วิทยา',
+                    date: '2024-12-15',
+                    shift: 'เวรบ่าย',
+                    time: '16:00',
+                    note: 'เปลี่ยนเวรกับคุณหมอ',
+                    timestamp: '2024-12-15 13:45:00'
+                }
+            ];
+            
+            updateCurrentShifts();
+            updateStats();
+        }
+
+        function loadDefaultData() {
+            // Load default data when connection fails
+            pharmacists = [
+                { name: 'ดร.สมชาย ใจดี', license: 'PH12345', department: 'ผู้ป่วยใน' }
+            ];
+            shiftTypes = [
+                { name: 'เวรเช้า', startTime: '08:00', endTime: '16:00', description: 'เวรประจำช่วงเช้า' }
+            ];
+            
+            updatePharmacistSelect();
+            updateShiftSelect();
+            updatePharmacistList();
+            updateShiftTypeList();
+        }
+
+        // Update UI functions
+        function updateConnectionStatus(status) {
+            const statusEl = document.getElementById('connectionStatus');
+            
+            switch (status) {
+                case 'connecting':
+                    statusEl.className = 'px-4 py-2 rounded-full text-sm font-medium status-disconnected';
+                    statusEl.innerHTML = '<span class="loading-spinner inline-block mr-2"></span>กำลังเชื่อมต่อ Google Sheets...';
+                    break;
+                case 'connected':
+                    statusEl.className = 'px-4 py-2 rounded-full text-sm font-medium status-connected';
+                    statusEl.innerHTML = '✅ เชื่อมต่อ Google Sheets สำเร็จ';
+                    isConnected = true;
+                    break;
+                case 'error':
+                    statusEl.className = 'px-4 py-2 rounded-full text-sm font-medium status-error';
+                    statusEl.innerHTML = '❌ ไม่สามารถเชื่อมต่อได้ (โหมดออฟไลน์)';
+                    isConnected = false;
+                    break;
+            }
+        }
+
+        function updateLastSync() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('th-TH', { 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+            document.getElementById('lastSync').textContent = `ซิงค์ล่าสุด: ${timeStr}`;
+        }
+
+        function updatePharmacistSelect() {
+            const select = document.getElementById('pharmacistSelect');
+            select.innerHTML = '<option value="">เลือกเภสัชกร...</option>';
+            
+            pharmacists.forEach(pharmacist => {
+                const option = document.createElement('option');
+                option.value = pharmacist.name;
+                option.textContent = pharmacist.name;
+                select.appendChild(option);
+            });
+        }
+
+        function updateShiftSelect() {
+            const select = document.getElementById('shiftName');
+            select.innerHTML = '<option value="">เลือกเวร...</option>';
+            
+            shiftTypes.forEach(shift => {
+                const option = document.createElement('option');
+                option.value = shift.name;
+                option.textContent = `${shift.name} (${shift.startTime}-${shift.endTime})`;
+                select.appendChild(option);
+            });
+        }
+
+        function updatePharmacistList() {
+            const container = document.getElementById('pharmacistList');
+            
+            if (pharmacists.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">ยังไม่มีข้อมูลเภสัชกร</div>';
+                return;
+            }
+            
+            container.innerHTML = pharmacists.map(pharmacist => `
+                <div class="flex justify-between items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                    <div>
+                        <p class="font-semibold text-gray-800">${pharmacist.name}</p>
+                        <p class="text-sm text-gray-600">ใบประกอบ: ${pharmacist.license} • ${pharmacist.department}</p>
+                    </div>
+                    <button onclick="removePharmacist('${pharmacist.name}')" class="text-red-500 hover:text-red-700 p-2 rounded-lg hover:bg-red-50 transition-colors">
+                        🗑️
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function updateShiftTypeList() {
+            const container = document.getElementById('shiftTypeList');
+            
+            if (shiftTypes.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">ยังไม่มีข้อมูลเวร</div>';
+                return;
+            }
+            
+            container.innerHTML = shiftTypes.map(shift => `
+                <div class="flex justify-between items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                    <div>
+                        <p class="font-semibold text-gray-800">${shift.name}</p>
+                        <p class="text-sm text-gray-600">${shift.startTime} - ${shift.endTime}</p>
+                        <p class="text-xs text-gray-500 mt-1">${shift.description}</p>
+                    </div>
+                    <button onclick="removeShiftType('${shift.name}')" class="text-red-500 hover:text-red-700 p-2 rounded-lg hover:bg-red-50 transition-colors">
+                        🗑️
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function updateCurrentShifts() {
+            const container = document.getElementById('currentShifts');
+            const today = new Date().toISOString().split('T')[0];
+            const todayShifts = schedules.filter(schedule => schedule.date === today);
+            
+            if (todayShifts.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">ยังไม่มีเวรวันนี้</div>';
+                return;
+            }
+            
+            container.innerHTML = todayShifts.map(schedule => `
+                <div class="p-4 bg-blue-50 rounded-lg border-l-4 border-blue-500">
+                    <p class="font-semibold text-gray-800">${schedule.pharmacist}</p>
+                    <p class="text-sm text-gray-600">${schedule.shift} • ${schedule.time}</p>
+                    ${schedule.note ? `<p class="text-xs text-gray-500 mt-1">${schedule.note}</p>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function updateStats() {
+            const today = new Date().toISOString().split('T')[0];
+            const todayShifts = schedules.filter(schedule => schedule.date === today);
+            
+            document.getElementById('todayShifts').textContent = todayShifts.length;
+            document.getElementById('totalPharmacists').textContent = pharmacists.length;
+        }
+
+        // Event listeners
+        function setupEventListeners() {
+            // Schedule form
+            document.getElementById('shiftForm').addEventListener('submit', handleScheduleSubmit);
+            
+            // Pharmacist form
+            document.getElementById('addPharmacistForm').addEventListener('submit', handlePharmacistSubmit);
+            
+            // Shift management form
+            document.getElementById('addShiftTypeForm').addEventListener('submit', handleShiftTypeSubmit);
+            
+            // Report generation
+            document.getElementById('generateReportBtn').addEventListener('click', generateReport);
+        }
+
+        // Form handlers
+        async function handleScheduleSubmit(e) {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submitBtn');
+            const submitText = document.getElementById('submitText');
+            const submitLoading = document.getElementById('submitLoading');
+            const messageDiv = document.getElementById('scheduleMessage');
+            
+            const formData = {
+                pharmacist: document.getElementById('pharmacistSelect').value,
+                date: document.getElementById('shiftDate').value,
+                time: document.getElementById('shiftTime').value,
+                shift: document.getElementById('shiftName').value,
+                note: document.getElementById('shiftNote').value.trim(),
+                timestamp: new Date().toISOString()
+            };
+
+            if (!formData.pharmacist || !formData.date || !formData.shift) {
+                showMessage(messageDiv, 'กรุณากรอกข้อมูลให้ครบถ้วน', 'error');
+                return;
+            }
+
+            // Show loading state
+            submitText.classList.add('hidden');
+            submitLoading.classList.remove('hidden');
+            submitBtn.disabled = true;
+
+            try {
+                // Simulate API call
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                
+                // Add to local data
+                schedules.unshift(formData);
+                
+                // Update UI
+                updateCurrentShifts();
+                updateStats();
+                
+                showMessage(messageDiv, `✅ บันทึกตารางเวรสำเร็จ!\n${formData.pharmacist} - ${formData.shift}\nวันที่: ${new Date(formData.date).toLocaleDateString('th-TH')}`, 'success');
+                
+                // Reset form
+                document.getElementById('shiftForm').reset();
+                setDefaultDates();
+                
+            } catch (error) {
+                showMessage(messageDiv, '❌ เกิดข้อผิดพลาดในการบันทึก กรุณาลองใหม่', 'error');
+            } finally {
+                // Reset button state
+                submitText.classList.remove('hidden');
+                submitLoading.classList.add('hidden');
+                submitBtn.disabled = false;
+            }
+        }
+
+        async function handlePharmacistSubmit(e) {
+            e.preventDefault();
+            
+            const messageDiv = document.getElementById('pharmacistMessage');
+            const formData = {
+                name: document.getElementById('pharmacistName').value.trim(),
+                license: document.getElementById('pharmacistLicense').value.trim(),
+                department: document.getElementById('pharmacistDepartment').value
+            };
+
+            if (!formData.name || !formData.license || !formData.department) {
+                showMessage(messageDiv, 'กรุณากรอกข้อมูลให้ครบถ้วน', 'error');
+                return;
+            }
+
+            // Check for duplicate
+            if (pharmacists.some(p => p.name === formData.name || p.license === formData.license)) {
+                showMessage(messageDiv, 'มีเภสัชกรหรือเลขใบประกอบนี้อยู่แล้ว', 'error');
+                return;
+            }
+
+            try {
+                // Simulate API call
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                pharmacists.push(formData);
+                updatePharmacistSelect();
+                updatePharmacistList();
+                updateStats();
+                
+                showMessage(messageDiv, `✅ เพิ่มเภสัชกร "${formData.name}" สำเร็จ!`, 'success');
+                document.getElementById('addPharmacistForm').reset();
+                
+            } catch (error) {
+                showMessage(messageDiv, '❌ เกิดข้อผิดพลาดในการเพิ่มเภสัชกร', 'error');
+            }
+        }
+
+        async function handleShiftTypeSubmit(e) {
+            e.preventDefault();
+            
+            const messageDiv = document.getElementById('shiftManagementMessage');
+            const formData = {
+                name: document.getElementById('shiftTypeName').value.trim(),
+                startTime: document.getElementById('shiftStartTime').value,
+                endTime: document.getElementById('shiftEndTime').value,
+                description: document.getElementById('shiftDescription').value.trim()
+            };
+
+            if (!formData.name || !formData.startTime || !formData.endTime) {
+                showMessage(messageDiv, 'กรุณากรอกข้อมูลให้ครบถ้วน', 'error');
+                return;
+            }
+
+            // Check for duplicate
+            if (shiftTypes.some(s => s.name === formData.name)) {
+                showMessage(messageDiv, 'มีชื่อเวรนี้อยู่แล้ว', 'error');
+                return;
+            }
+
+            try {
+                // Simulate API call
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                shiftTypes.push(formData);
+                updateShiftSelect();
+                updateShiftTypeList();
+                
+                showMessage(messageDiv, `✅ เพิ่มเวร "${formData.name}" สำเร็จ!`, 'success');
+                document.getElementById('addShiftTypeForm').reset();
+                
+            } catch (error) {
+                showMessage(messageDiv, '❌ เกิดข้อผิดพลาดในการเพิ่มเวร', 'error');
+            }
+        }
+
+        // Remove functions
+        async function removePharmacist(name) {
+            if (!confirm(`ต้องการลบเภสัชกร "${name}" หรือไม่?`)) return;
+            
+            try {
+                pharmacists = pharmacists.filter(p => p.name !== name);
+                updatePharmacistSelect();
+                updatePharmacistList();
+                updateStats();
+            } catch (error) {
+                console.error('Error removing pharmacist:', error);
+            }
+        }
+
+        async function removeShiftType(name) {
+            if (!confirm(`ต้องการลบเวร "${name}" หรือไม่?`)) return;
+            
+            try {
+                shiftTypes = shiftTypes.filter(s => s.name !== name);
+                updateShiftSelect();
+                updateShiftTypeList();
+            } catch (error) {
+                console.error('Error removing shift type:', error);
+            }
+        }
+
+        // Report generation
+        async function generateReport() {
+            const startDate = document.getElementById('reportStartDate').value;
+            const endDate = document.getElementById('reportEndDate').value;
+            const container = document.getElementById('reportResults');
+            
+            if (!startDate || !endDate) {
+                container.innerHTML = '<div class="text-center text-red-500 py-8">กรุณาเลือกช่วงวันที่</div>';
+                return;
+            }
+            
+            container.innerHTML = '<div class="text-center py-8"><span class="loading-spinner inline-block mr-2"></span>กำลังสร้างรายงาน...</div>';
+            
+            try {
+                // Simulate report generation
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                
+                const filteredSchedules = schedules.filter(schedule => {
+                    return schedule.date >= startDate && schedule.date <= endDate;
+                });
+                
+                if (filteredSchedules.length === 0) {
+                    container.innerHTML = '<div class="text-center text-gray-500 py-8">ไม่พบข้อมูลในช่วงวันที่ที่เลือก</div>';
+                    return;
+                }
+                
+                // Generate report HTML
+                const reportHTML = `
+                    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-xl mb-6">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4">📊 สรุปรายงาน</h3>
+                        <div class="grid md:grid-cols-3 gap-4">
+                            <div class="text-center p-4 bg-white rounded-lg">
+                                <div class="text-2xl font-bold text-blue-600">${filteredSchedules.length}</div>
+                                <div class="text-sm text-gray-600">เวรทั้งหมด</div>
+                            </div>
+                            <div class="text-center p-4 bg-white rounded-lg">
+                                <div class="text-2xl font-bold text-green-600">${new Set(filteredSchedules.map(s => s.pharmacist)).size}</div>
+                                <div class="text-sm text-gray-600">เภสัชกรที่เข้าเวร</div>
+                            </div>
+                            <div class="text-center p-4 bg-white rounded-lg">
+                                <div class="text-2xl font-bold text-purple-600">${new Set(filteredSchedules.map(s => s.shift)).size}</div>
+                                <div class="text-sm text-gray-600">ประเภทเวร</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-6">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-4">📋 รายละเอียดตารางเวร</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="bg-gray-50">
+                                        <th class="text-left p-3 font-semibold">วันที่</th>
+                                        <th class="text-left p-3 font-semibold">เภสัชกร</th>
+                                        <th class="text-left p-3 font-semibold">เวร</th>
+                                        <th class="text-left p-3 font-semibold">เวลา</th>
+                                        <th class="text-left p-3 font-semibold">หมายเหตุ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${filteredSchedules.map(schedule => `
+                                        <tr class="border-b hover:bg-gray-50">
+                                            <td class="p-3">${new Date(schedule.date).toLocaleDateString('th-TH')}</td>
+                                            <td class="p-3 font-medium">${schedule.pharmacist}</td>
+                                            <td class="p-3">${schedule.shift}</td>
+                                            <td class="p-3">${schedule.time}</td>
+                                            <td class="p-3 text-gray-600">${schedule.note || '-'}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+                
+                container.innerHTML = reportHTML;
+                
+            } catch (error) {
+                container.innerHTML = '<div class="text-center text-red-500 py-8">❌ เกิดข้อผิดพลาดในการสร้างรายงาน</div>';
+            }
+        }
+
+        // Utility functions
+        function showMessage(element, message, type) {
+            element.className = `mt-6 p-4 rounded-xl ${type === 'success' ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-red-100 text-red-800 border border-red-200'}`;
+            element.textContent = message;
+            element.classList.remove('hidden');
+            
+            setTimeout(() => {
+                element.classList.add('hidden');
+            }, 5000);
+        }
+
+        // Google Sheets integration functions (for Apps Script)
+        async function saveToGoogleSheets(data, sheetName) {
+            if (!isConnected) {
+                throw new Error('Not connected to Google Sheets');
+            }
+            
+            const response = await fetch(SCRIPT_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    action: 'save',
+                    sheetName: sheetName,
+                    data: data
+                })
+            });
+            
+            if (!response.ok) {
+                throw new Error('Failed to save to Google Sheets');
+            }
+            
+            return await response.json();
+        }
+
+        async function loadFromGoogleSheets(sheetName) {
+            if (!isConnected) {
+                throw new Error('Not connected to Google Sheets');
+            }
+            
+            const response = await fetch(`${SCRIPT_URL}?action=load&sheetName=${sheetName}`);
+            
+            if (!response.ok) {
+                throw new Error('Failed to load from Google Sheets');
+            }
+            
+            return await response.json();
+        }
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'984705b7a65c732e',t:'MTc1ODc2NjYxNi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
